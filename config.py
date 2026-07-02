@@ -15,6 +15,12 @@ load_dotenv()
 
 CNO_LOW_HOLD_URL = "https://crazyninjaodds.com/site/tools/low-hold.aspx"
 
+# Hedge books you can actually bet in Massachusetts. Any opportunity whose HEDGE
+# book isn't on this list gets dropped before alerting, so you're never pinged for
+# a hedge you can't place. Edit via HEDGE_BOOK_WHITELIST in .env. Verify each book's
+# current MA status yourself — this changes over time.
+DEFAULT_HEDGE_WHITELIST = ["DraftKings", "FanDuel", "BetMGM", "Caesars", "Fanatics"]
+
 
 # ---- small typed readers so a bad .env value fails loudly, not silently -------
 def _str(key: str, default: str) -> str:
@@ -38,6 +44,15 @@ def _bool(key: str, default: bool) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on", "y")
 
 
+def _list(key: str, default: list) -> list:
+    """Comma-separated env value -> list of trimmed names.
+    Key absent -> use default. Key present but empty -> [] (means 'allow all')."""
+    raw = os.getenv(key)
+    if raw is None:
+        return list(default)
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 @dataclass
 class Config:
     # --- CNO filter (mirrors the boxes on the Low Hold page) ---
@@ -55,6 +70,11 @@ class Config:
     # (e.g. -1.0) on quiet days to catch near-break-even holds; 0.0 = only real +EV.
     min_value_pct: float
     min_roi_pct: float
+
+    # --- Massachusetts actionability filter ---
+    # Drop any opportunity whose HEDGE book isn't one you can bet in MA.
+    # Empty list = whitelist off (allow every hedge book).
+    hedge_book_whitelist: list
 
     # --- dedup / re-alert (Milestone 3) ---
     improve_delta: float     # re-alert an already-seen opp only if its Value% climbs by >= this many points
@@ -86,6 +106,7 @@ def load_config() -> Config:
         max_results=_int("MAX_RESULTS", 100),
         min_value_pct=_float("MIN_VALUE_PCT", 0.0),
         min_roi_pct=_float("MIN_ROI_PCT", 0.0),
+        hedge_book_whitelist=_list("HEDGE_BOOK_WHITELIST", DEFAULT_HEDGE_WHITELIST),
         improve_delta=_float("IMPROVE_DELTA", 0.5),
         poll_interval=_int("POLL_INTERVAL", 45),
         max_backoff=_int("MAX_BACKOFF", 600),

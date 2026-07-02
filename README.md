@@ -96,6 +96,7 @@ every value:
 | `MAX_RESULTS` | Rows requested per poll (best-first, so top is what matters) | `100` |
 | `MIN_VALUE_PCT` | Value% floor — a row alerts if its Value% is **≥** this | `0.0` |
 | `MIN_ROI_PCT` | ROI% floor — a row alerts if its ROI% is **≥** this | `0.0` |
+| `HEDGE_BOOK_WHITELIST` | Only alert when the **hedge** book is one of these (comma-separated, exact CNO names). Blank = allow all. | `DraftKings,FanDuel,BetMGM,Caesars,Fanatics` |
 | `IMPROVE_DELTA` | Re-alert a known opp only if its Value% climbs by ≥ this many points | `0.5` |
 | `POLL_INTERVAL` | Seconds between polls | `45` |
 | `MAX_BACKOFF` | Cap (seconds) on the back-off after repeated failures | `600` |
@@ -145,9 +146,26 @@ you can compare it against the CNO site and confirm the filter matches. Then
 
 Edit `.env` and restart. Common changes:
 
-- **Different book:** `SPORTSBOOK=FanDuel` (use the exact name shown on CNO).
+- **Different low-hold book:** `SPORTSBOOK=BetMGM` (any single book CNO supports —
+  e.g. DraftKings, FanDuel, BetMGM, Caesars, Fanatics — using its exact CNO name).
 - **Wider odds:** `MIN_ODDS=-400`, `MAX_ODDS=150`.
 - **Less liquidity required:** `MIN_LIQUIDITY=500`.
+
+### Only alert on hedges you can actually bet (Massachusetts whitelist)
+
+The low-hold book is the side you'd bet on your configured `SPORTSBOOK`; the **hedge**
+is on some *other* book, and CNO often hedges to exchanges (Novig, ProphetX, Kalshi)
+you may not be able to use in your state. `HEDGE_BOOK_WHITELIST` drops any alert whose
+hedge book isn't on your list, so you're never pinged for a bet you can't place:
+
+```ini
+HEDGE_BOOK_WHITELIST=DraftKings,FanDuel,BetMGM,Caesars,Fanatics
+# HEDGE_BOOK_WHITELIST=            # blank = allow all hedge books (filter off)
+```
+
+Each cycle the log shows how many were dropped (e.g. `Whitelist: dropped 81 of 100`),
+so you can tell if it's too strict. Expect a big drop — most hedges are on exchanges.
+Verify each book's current MA legality yourself; this list changes over time.
 
 ### Quiet days — loosening the EV floor
 

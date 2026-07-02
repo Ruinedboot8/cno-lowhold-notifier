@@ -18,7 +18,7 @@ import time
 
 from config import load_config
 from dedup import AlertTracker
-from evfilter import find_positive_ev
+from evfilter import apply_hedge_whitelist, find_positive_ev
 from fetcher import CNOFetcher, FetchError
 from notifier import build_notifier, format_alert
 
@@ -75,6 +75,8 @@ def run_once(fetcher, cfg, log, show_all: bool):
                   f"{o.low_hold_name} {o.low_hold_odds} ({o.low_hold_book}) -> "
                   f"{o.hedge_name} {o.hedge_odds} ({o.hedge_book})")
 
+    # Drop hedges you can't legally place in MA before checking EV.
+    records = apply_hedge_whitelist(records, cfg)
     return find_positive_ev(records, cfg)
 
 
