@@ -1,0 +1,4 @@
+# Direct dependencies (pip installs their sub-dependencies automatically).
+requests==2.32.5
+beautifulsoup4==4.15.0
+python-dotenv==1.2.1
