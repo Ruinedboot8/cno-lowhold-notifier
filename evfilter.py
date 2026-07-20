@@ -1,25 +1,24 @@
-"""The +EV trigger (Milestone 2).
+"""Filtering: the Massachusetts hedge whitelist, and the per-tool alert trigger.
 
-A row "qualifies" if it clears EITHER floor:
+Each tool defines its own "qualifies" rule in its ToolSpec (see tools.py):
+  - Low Hold alerts if Value% >= floor OR ROI% >= floor.
+  - The promo tools (Free Bet / Odds Boost / Risk-Free) alert if EV% >= floor.
 
-    value_pct >= MIN_VALUE_PCT   OR   roi_pct >= MIN_ROI_PCT
-
-Both floors default to 0.0 (only genuinely positive-EV rows). But either can be
-set to a negative number in `.env` — e.g. MIN_ROI_PCT=-0.5 — so that on quiet
-days, when nothing is truly +EV, you still get pinged on the least-bad holds
-(anything with ROI% at or above -0.5%).
+Both floors default to 0.0 (only genuinely positive rows); either can be set to a
+negative number in `.env` on quiet days to catch the least-bad opportunities.
 """
 from __future__ import annotations
 
 import logging
 
 from config import Config
-from models import Opportunity
+from models import Signal
+from tools import ToolSpec
 
 log = logging.getLogger(__name__)
 
 
-def apply_hedge_whitelist(records: list[Opportunity], cfg: Config) -> list[Opportunity]:
+def apply_hedge_whitelist(records: list[Signal], cfg: Config) -> list[Signal]:
     """Drop opportunities whose HEDGE book isn't one you can bet in MA.
 
     An empty whitelist means 'allow all' (filter off). Matching is case-insensitive
@@ -31,20 +30,14 @@ def apply_hedge_whitelist(records: list[Opportunity], cfg: Config) -> list[Oppor
     kept = [o for o in records if o.hedge_book.strip().lower() in allowed]
     dropped = len(records) - len(kept)
     if dropped:
-        log.info("Whitelist: dropped %d of %d (hedge book not in MA list %s)",
-                 dropped, len(records), cfg.hedge_book_whitelist)
+        log.info("[%s] Whitelist: dropped %d of %d (hedge book not in MA list)",
+                 records[0].tool if records else "?", dropped, len(records))
     return kept
 
 
-def qualifies(opp: Opportunity, cfg: Config) -> bool:
-    return opp.value_pct >= cfg.min_value_pct or opp.roi_pct >= cfg.min_roi_pct
-
-
-def find_positive_ev(records: list[Opportunity], cfg: Config) -> list[Opportunity]:
-    """Return only the rows that clear a floor. Logs the total-vs-passed count."""
-    passed = [o for o in records if qualifies(o, cfg)]
-    log.info(
-        "Filter: %d rows fetched, %d passed (Value%%>=%.2f OR ROI%%>=%.2f)",
-        len(records), len(passed), cfg.min_value_pct, cfg.min_roi_pct,
-    )
+def find_qualifying(records: list[Signal], spec: ToolSpec) -> list[Signal]:
+    """Return only the rows that clear this tool's alert floor."""
+    passed = [o for o in records if spec.qualifies(o)]
+    log.info("[%s] Filter: %d rows fetched, %d passed (%s)",
+             spec.tag, len(records), len(passed), spec.extra_note)
     return passed
